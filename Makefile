@@ -2,11 +2,15 @@ CC      ?= cc
 CFLAGS  ?= -O2 -g
 WARN    := -std=c11 -Wall -Wextra -Werror -fno-strict-aliasing
 C99_WARN := -std=c99 -Wall -Wextra -Werror -fno-strict-aliasing
-SAN     := -std=c11 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Werror
+SAN     := -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Werror -fno-strict-aliasing
 
 INC     := -Imugfx/desktop/external/vulkan/include -Imugfx/desktop -Imugfx/mu_lib -Isrc
 LIBS    := -lm -ldl -lpthread
 DEPEND  := -MMD -MP
+
+DOMAIN_SRC := src/board.c src/rules.c src/vm.c src/puzzles.c src/solver.c src/gen.c src/chapters.c src/progress.c src/app.c
+DOMAIN_OBJ := build/board.o build/rules.o build/vm.o build/puzzles.o build/solver.o build/gen.o build/chapters.o build/progress.o build/app.o
+DOMAIN_HDR := src/board.h src/rules.h src/vm.h src/puzzles.h src/solver.h src/gen.h src/chapters.h src/progress.h src/app.h
 
 GLFW_DIR := mugfx/desktop/external/glfw
 GLFW_SRC := context init input monitor platform vulkan window egl_context osmesa_context \
@@ -30,17 +34,41 @@ GLFW_OBJ := $(GLFW_SRC:%=build/glfw/%.o)
 
 all: build/app
 
-build/app: build/main.o build/app.o build/sfx.o build/platform.o build/fg.o build/vk.o build/text.o build/mu.o $(GLFW_OBJ)
+build/app: build/main.o $(DOMAIN_OBJ) build/sfx.o build/platform.o build/fg.o build/vk.o build/text.o build/mu.o $(GLFW_OBJ)
 	$(CC) $^ -o $@ $(LIBS)
 
-build/main.o: src/main.c src/app.h Makefile | build
+build/main.o: src/main.c $(DOMAIN_HDR) src/sfx.h Makefile | build
 	$(CC) $(CFLAGS) $(WARN) $(INC) $(DEPEND) -c $< -o $@
 
-build/app.o: src/app.c src/app.h src/sfx.h Makefile | build
+build/board.o: src/board.c src/board.h Makefile | build
+	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
+
+build/rules.o: src/rules.c src/rules.h Makefile | build
+	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
+
+build/vm.o: src/vm.c src/vm.h src/board.h src/rules.h Makefile | build
+	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
+
+build/puzzles.o: src/puzzles.c src/puzzles.h src/vm.h src/board.h src/rules.h Makefile | build
+	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
+
+build/solver.o: src/solver.c src/solver.h src/puzzles.h src/vm.h src/board.h Makefile | build
+	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
+
+build/gen.o: src/gen.c src/gen.h src/solver.h src/puzzles.h Makefile | build
+	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
+
+build/chapters.o: src/chapters.c src/chapters.h Makefile | build
+	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
+
+build/progress.o: src/progress.c src/progress.h src/chapters.h Makefile | build
+	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
+
+build/app.o: src/app.c $(DOMAIN_HDR) src/sfx.h Makefile | build
 	$(CC) $(CFLAGS) $(C99_WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
 
 build/sfx.o: src/sfx.c src/sfx.h Makefile | build
-	$(CC) $(CFLAGS) $(WARN) -Isrc $(DEPEND) -c $< -o $@
+	$(CC) $(CFLAGS) $(WARN) -Imugfx/mu_lib -Isrc $(DEPEND) -c $< -o $@
 
 build/platform.o: mugfx/desktop/platform.c Makefile build/window-system | build
 	$(CC) $(CFLAGS) $(WARN) $(INC) $(PLATFORM_FLAGS) $(DEPEND) -c $< -o $@
@@ -78,12 +106,16 @@ build build/glfw build/wayland:
 	mkdir -p $@
 
 test: | build
-	$(CC) $(SAN) -Imugfx/mu_lib -Isrc src/app.c tests/test_app.c -o build/test_app -lm
-	./build/test_app
+	$(CC) $(SAN) -Imugfx/mu_lib -Isrc $(DOMAIN_SRC) tests/test_app.c -o build/test_app -lm -lpthread
+	$(CC) $(SAN) -Imugfx/mu_lib -Isrc src/board.c src/rules.c src/vm.c tests/test_vm.c -o build/test_vm -lm
+	$(CC) $(SAN) -Imugfx/mu_lib -Isrc src/board.c src/rules.c src/vm.c src/puzzles.c src/solver.c src/gen.c src/chapters.c src/progress.c tests/test_solver_gen.c -o build/test_solver_gen -lm -lpthread
+	LD_PRELOAD= ./build/test_app
+	LD_PRELOAD= ./build/test_vm
+	LD_PRELOAD= ./build/test_solver_gen
 
 syntax:
 	$(CC) $(WARN) $(INC) -fsyntax-only src/main.c
-	$(CC) $(C99_WARN) -Imugfx/mu_lib -Isrc -fsyntax-only src/app.c tests/test_app.c
+	$(CC) $(C99_WARN) -Imugfx/mu_lib -Isrc -fsyntax-only $(DOMAIN_SRC) tests/test_app.c tests/test_vm.c tests/test_solver_gen.c
 
 run: build/app
 	./build/app

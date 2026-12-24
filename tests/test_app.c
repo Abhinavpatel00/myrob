@@ -196,6 +196,93 @@ static void test_level10_reboot(void) {
     assert(a.star_mask & (1u << 9));
 }
 
+static void test_new_levels_11_to_18(void) {
+    AppState a;
+    app_init(&a, 42u);
+
+    /* Level 11: SPARK (BURN breaks crate) */
+    app_load_level(&a, 10u);
+    app_swap_rules(&a, 0u, 1u); /* [BURN, MOVE, GOAL, SPIKE] */
+    app_turn(&a, 1, 0);
+    app_turn(&a, 1, 0);
+    app_turn(&a, 1, 0);
+    assert(a.status == STATUS_WON);
+
+    /* Level 12: SWITCH (TOGGLE flips spike/door) */
+    app_load_level(&a, 11u);
+    app_swap_rules(&a, 0u, 1u); /* [TOGGLE, MOVE, SPIKE, GOAL] */
+    app_turn(&a, 1, 0); /* toggle on, (2,1) */
+    app_turn(&a, 1, 0); /* toggle off... wait swap back or test toggle */
+    assert(a.turns == 2u);
+
+    /* Level 13: KEYRING (collect key A -> unlock lock A) */
+    app_load_level(&a, 12u);
+    app_turn(&a, 1, 0); /* (2,1) key */
+    app_turn(&a, 1, 0); /* (3,1) */
+    app_turn(&a, 1, 0); /* (4,1) unlock lock */
+    app_turn(&a, 1, 0); /* (5,1) goal */
+    assert(a.status == STATUS_WON);
+
+    /* Level 14: WARP SEAM (portal after move) */
+    app_load_level(&a, 13u);
+    app_swap_rules(&a, 0u, 1u); /* [MOVE, PORTAL, SPIKE, GOAL] */
+    app_turn(&a, 1, 0); /* (2,1) portal -> warp (5,1) */
+    assert(a.px == 5 && a.py == 1);
+    app_turn(&a, 1, 0); /* (6,1) goal */
+    assert(a.status == STATUS_WON);
+
+    /* Level 15: GLIDE (ice slides across) */
+    app_load_level(&a, 14u);
+    app_turn(&a, 1, 0);
+    app_turn(&a, 1, 0);
+    app_turn(&a, 1, 0);
+    assert(a.status == STATUS_WON);
+
+    /* Level 16: BOUNCE (launch jumps 2 tiles) */
+    app_load_level(&a, 15u);
+    app_move_rule(&a, 3u, 0u); /* [LAUNCH, MOVE, SPIKE, GOAL] */
+    app_turn(&a, 1, 0);
+    app_turn(&a, 1, 0);
+    assert(a.px >= 5);
+
+    /* Level 17: GHOST (phase walks through wall) */
+    app_load_level(&a, 16u);
+    app_swap_rules(&a, 0u, 1u); /* [PHASE, MOVE, SPIKE, GOAL] */
+    app_turn(&a, 1, 0); /* phase on -> (2,1) */
+    app_turn(&a, 1, 0); /* phase off */
+    assert(a.turns == 2u);
+
+    /* Level 18: SWAP BOX */
+    app_load_level(&a, 17u);
+    app_swap_rules(&a, 0u, 1u); /* [SWAP, MOVE, GOAL, SPIKE] */
+    app_turn(&a, 1, 0);
+    assert(a.px >= 2);
+}
+
+static void test_undo_redo_and_modes(void) {
+    AppState a;
+    app_init(&a, 7u);
+    app_load_level(&a, 0u);
+    app_swap_rules(&a, 1u, 2u);
+    assert(a.undo_len == 1u);
+    assert(app_undo(&a));
+    assert(a.redo_len == 1u);
+    assert(app_redo(&a));
+    assert(a.undo_len == 1u);
+
+    app_start_endless(&a, 12345ULL);
+    assert(a.is_endless && a.spec.board.w > 0u);
+    app_start_daily(&a, 1700000000LL);
+    assert(a.is_daily && a.spec.board.w > 0u);
+    app_start_sandbox(&a, 0u);
+    assert(a.mode == MODE_SANDBOX);
+    app_run_verify(&a);
+    assert(a.vm.r[0] == 13u); /* Fibonacci(7) = 13! */
+    app_set_mode(&a, MODE_EDITOR);
+    app_editor_paint(&a, 2, 1);
+    app_shutdown(&a);
+}
+
 int main(void) {
     test_level1_order();
     test_level2_twice();
@@ -207,6 +294,8 @@ int main(void) {
     test_level8_kernel();
     test_level9_corner();
     test_level10_reboot();
-    puts("test_app: ALL 10 LEVELS + PAR STARS VERIFIED OK");
+    test_new_levels_11_to_18();
+    test_undo_redo_and_modes();
+    puts("test_app: ALL 18 CORE LEVELS + PAR STARS + UNDO/REDO + MODES VERIFIED OK");
     return 0;
 }

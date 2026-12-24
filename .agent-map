@@ -1,10 +1,28 @@
-# Desktop Starter | build:make | test:make test
+# PATCH — Procedural Puzzle Game + Visual Turing-Complete Loom | build:make | test:make test
 @ src/main.c:main
-@ shaders/main.slang,Makefile
-N app src/app.h App_state_API [AppState@7-12,app_init@14,app_step@15,app_toggle_pause@16]
-N appc src/app.c App_logic [app_init@4-9,app_step@11-16,app_toggle_pause@18-21]
-N main src/main.c Desktop_Vulkan_entry [AppPush@17-21,main@23-131]
-N test tests/test_app.c Host_tests [main@5-24]
-E main->app
-E appc->app
-E test->app
+@ Makefile,shaders/main.slang,shaders/text.slang
+N board src/board.h Board_128bit_bitboards [TileKind@18,BoardState@91,board_load_ascii@162,board_action_move@175,board_pack_key@195]
+N rules src/rules.h Op_59_table_tags_conds [OpKind@40,PatchTag@108,rule_op_def@137,rule_tag_name@144]
+N vm src/vm.h Turing_complete_VM [Patch@44,Program@52,VmState@68,VmBigRegs@111,vm_run_tick@149,vm_run_tick_big@152]
+N puzzles src/puzzles.h Puzzle_families_codec [PuzzleKind@14,PuzzleSpec@51,puzzle_verify@102,puzzle_format_seed_code@113]
+N solver src/solver.h BFS_mu_swiss_map_synth_hints [SolveResult@23,HintInfo@34,solver_solve_route@50,solver_synthesize@54,solver_hint@61]
+N gen src/gen.h Seeded_gen_daily_prefetch [GenRecipe@28,DailyPattern@38,gen_generate@51,gen_daily_pattern@59,gen_prefetch_create@67]
+N chapters src/chapters.h Biomes_10_palettes [BiomePalette@11,ChapterDef@25,chapter_def@35,chapter_accent_cb@40]
+N progress src/progress.h mu_save_mu_retention [ProgressData@27,progress_encode@53,progress_decode@54,progress_save_file@57]
+N app src/app.h App_modes_undo_UI [AppMode@31,AppState@94,app_init@213,app_turn@248,app_compute_layout@266]
+N sfx src/sfx.h Adaptive_music_foley [SfxId@10,sfx_create@38,sfx_play_note@42,sfx_set_biome@47,sfx_set_intensity@48]
+N main src/main.c Vulkan_SDF_plush_UI [draw_biome_backdrop@236,draw_pip@274,draw_quilt_view@409,draw_stitchbook@466,main@920]
+N test_app tests/test_app.c Core_18_levels_modes
+N test_vm tests/test_vm.c VM_TM_BB3_Minsky_fuzz
+N test_sg tests/test_solver_gen.c Solver_synth_1000_seeds_save
+E board->rules
+E vm->board,rules
+E puzzles->board,vm
+E solver->puzzles
+E gen->puzzles,solver
+E progress->chapters
+E app->board,rules,vm,puzzles,solver,gen,chapters,progress
+E main->app,sfx
+E test_app->app
+E test_vm->board,rules,vm
+E test_sg->board,rules,vm,puzzles,solver,gen,chapters,progress
